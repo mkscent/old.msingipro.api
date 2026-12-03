@@ -1,0 +1,24 @@
+x-app: &app
+  build: .
+  environment:
+    # Postgres and Redis run on the host machine; host.docker.internal reaches them from the container.
+    DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://postgres:postgres@host.docker.internal:5432/msingi}
+    REDIS_URL: ${REDIS_URL:-redis://host.docker.internal:6379/0}
+  env_file:
+    - path: .env
+      required: false
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  volumes:
+    - .:/app
+
+services:
+  api:
+    <<: *app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --no-access-log
+    ports:
+      - "8000:8000"
+
+  worker:
+    <<: *app
+    command: arq --watch app --custom-log-dict app.workers.settings.LOG_CONFIG app.workers.settings.WorkerSettings

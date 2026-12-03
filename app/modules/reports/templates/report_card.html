@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 14mm 14mm 16mm;
+          @bottom-center { content: "{{ footer|safe }}"; font-family: "DejaVu Sans", sans-serif; font-size: 7.5pt; color: #6b7280; } }
+  * { box-sizing: border-box; }
+  body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; color: #111827; margin: 0; }
+  header { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #1f2937; padding-bottom: 8px; }
+  header img { height: 62px; width: auto; }
+  header .school { flex: 1; text-align: center; }
+  header h1 { font-size: 15pt; margin: 0; letter-spacing: 0.5px; text-transform: uppercase; }
+  header .motto { font-style: italic; color: #374151; margin-top: 2px; }
+  header .contacts { font-size: 8pt; color: #4b5563; margin-top: 2px; }
+  h2 { font-size: 11pt; text-align: center; margin: 10px 0 8px; text-transform: uppercase; letter-spacing: 1px; }
+  table { width: 100%; border-collapse: collapse; }
+  .info td { padding: 3px 4px; }
+  .info td.label { color: #4b5563; width: 16%; }
+  .info td.value { font-weight: bold; width: 34%; }
+  .grid { margin-top: 8px; }
+  .grid th, .grid td { border: 1px solid #9ca3af; padding: 4px 5px; }
+  .grid th { background: #f3f4f6; font-size: 8.5pt; text-align: left; }
+  .grid td.num, .grid th.num { text-align: center; }
+  .grid tr.muted td { color: #6b7280; }
+  .summary { margin-top: 10px; }
+  .summary td { border: 1px solid #9ca3af; padding: 5px; text-align: center; }
+  .summary .k { font-size: 7.5pt; color: #4b5563; display: block; }
+  .summary .v { font-size: 12pt; font-weight: bold; }
+  .remarks { margin-top: 12px; }
+  .remarks .box { border: 1px solid #9ca3af; padding: 6px 8px; min-height: 34px; margin-bottom: 8px; }
+  .remarks .who { font-size: 8pt; color: #4b5563; margin-bottom: 3px; }
+  .sign { display: flex; justify-content: space-between; margin-top: 4px; font-size: 8pt; color: #4b5563; }
+  .key { margin-top: 8px; font-size: 7.5pt; color: #4b5563; }
+  .watermark { position: fixed; top: 42%; left: 0; right: 0; text-align: center; transform: rotate(-30deg);
+               font-size: 46pt; color: rgba(17, 24, 39, 0.07); font-weight: bold; }
+</style>
+</head>
+<body>
+{% if watermark %}<div class="watermark">MSINGI PRO FREE</div>{% endif %}
+<header>
+  {% if logo %}<img src="{{ logo }}" alt="">{% endif %}
+  <div class="school">
+    <h1>{{ school.name }}</h1>
+    {% if school.motto %}<div class="motto">“{{ school.motto }}”</div>{% endif %}
+    {% if school.address or school.contacts %}<div class="contacts">{{ school.address or "" }}{% if school.address and school.contacts %} · {% endif %}{{ school.contacts or "" }}</div>{% endif %}
+  </div>
+  {% if logo %}<div style="width:62px"></div>{% endif %}
+</header>
+
+<h2>{% if cbe %}Learner Progress Report{% else %}Report Form{% endif %}</h2>
+
+<table class="info">
+  <tr><td class="label">Name</td><td class="value">{{ learner.name }}</td><td class="label">Adm. No.</td><td class="value">{{ learner.admission_no }}</td></tr>
+  <tr><td class="label">Class</td><td class="value">{{ learner.stream }}</td><td class="label">{% if learner.assessment_no %}Assessment No.{% else %}Term{% endif %}</td><td class="value">{% if learner.assessment_no %}{{ learner.assessment_no }}{% else %}{{ exam.term }}{% endif %}</td></tr>
+  <tr><td class="label">Exam</td><td class="value">{{ exam.name }}</td><td class="label">Year</td><td class="value">{{ exam.year }}</td></tr>
+</table>
+
+{% if cbe %}
+<table class="grid">
+  <tr><th>Learning area</th><th class="num">Score %</th><th class="num">Level</th><th>Descriptor</th></tr>
+  {% for s in subjects %}
+  <tr{% if s.status != "PRESENT" %} class="muted"{% endif %}>
+    <td>{{ s.name }}</td>
+    <td class="num">{{ s.pct if s.pct is not none else "–" }}</td>
+    <td class="num">{% if s.status == "PRESENT" %}{{ s.grade }}{% if s.rollup %} ({{ s.rollup }}){% endif %}{% else %}{{ s.status_label }}{% endif %}</td>
+    <td>{{ s.descriptor or "" }}</td>
+  </tr>
+  {% endfor %}
+</table>
+<div class="key">Levels: EE Exceeding expectations · ME Meeting expectations · AE Approaching expectations · BE Below expectations.</div>
+{% else %}
+<table class="grid">
+  <tr><th>Subject</th><th class="num">Marks %</th><th class="num">Grade</th><th class="num">Points</th><th>Remarks</th></tr>
+  {% for s in subjects %}
+  <tr{% if s.status != "PRESENT" %} class="muted"{% endif %}>
+    <td>{{ s.name }}{% if not s.counted and s.status == "PRESENT" and summary %} <span style="color:#6b7280">*</span>{% endif %}</td>
+    <td class="num">{{ s.pct if s.pct is not none else "–" }}</td>
+    <td class="num">{% if s.status == "PRESENT" %}{{ s.grade }}{% else %}{{ s.status_label }}{% endif %}</td>
+    <td class="num">{{ s.points if s.points is not none else "–" }}</td>
+    <td>{{ s.descriptor or "" }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% if summary %}
+<table class="summary">
+  <tr>
+    <td><span class="k">Total points</span><span class="v">{{ summary.total_points or "–" }}</span></td>
+    <td><span class="k">Mean points</span><span class="v">{{ summary.mean_points or "–" }}</span></td>
+    <td><span class="k">Mean grade</span><span class="v">{{ summary.mean_grade or "–" }}</span></td>
+    {% if summary.deviation is not none %}<td><span class="k">Deviation</span><span class="v">{{ summary.deviation }}</span></td>{% endif %}
+    {% if summary.stream_position %}<td><span class="k">Stream position</span><span class="v">{{ summary.stream_position }} / {{ summary.stream_size }}</span></td>{% endif %}
+    {% if summary.class_position %}<td><span class="k">Class position</span><span class="v">{{ summary.class_position }} / {{ summary.class_size }}</span></td>{% endif %}
+  </tr>
+</table>
+{% set uncounted = subjects | selectattr("status", "equalto", "PRESENT") | rejectattr("counted") | list %}
+{% if uncounted or not summary.complete %}
+<div class="key">{% if uncounted %}* Not counted towards the mean. {% endif %}{% if not summary.complete %}Mean grade not awarded: too few subjects sat.{% endif %}</div>
+{% endif %}
+{% endif %}
+{% endif %}
+
+<div class="remarks">
+  <div class="who">Class teacher's remarks</div>
+  <div class="box">{{ remarks.class_teacher or "" }}</div>
+  <div class="who">Principal's remarks</div>
+  <div class="box">{{ remarks.principal or "" }}</div>
+  <div class="sign"><span>{% if school.principal_name %}{{ school.principal_name }}, Principal{% endif %}</span><span>Issued {{ issued }}</span></div>
+</div>
+</body>
+</html>
